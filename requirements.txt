@@ -1,0 +1,9 @@
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.6
+psycopg[binary]==3.3.6
+alembic==1.20.1
+pydantic-settings==2.16.2
+pwdlib[argon2]==0.3.1
+Jinja2==3.1.6
+python-multipart==0.0.33

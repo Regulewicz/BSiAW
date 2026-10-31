@@ -1,0 +1,25 @@
+# Secret files
+.env
+.env.*
+!.env.example
+
+# Ignore Git and CI files
+.git
+.github
+
+# Ignore Python cache and virtual environments
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+venv
+
+# Ignore coverage and test reports
+tests
+docs
+db
+*.md
+
+# Ignore docker files
+Dockerfile
+docker-compose*.yml

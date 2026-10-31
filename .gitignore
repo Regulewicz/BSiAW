@@ -1,0 +1,22 @@
+# Ignore environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Ignore Git and CI files
+.git
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Ignore IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

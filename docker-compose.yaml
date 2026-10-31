@@ -1,0 +1,73 @@
+name: BSiAW
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      DB_OWNER_USER: ${DB_OWNER_USER}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_USER: ${DB_APP_USER}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  
+  #
+  # migrate:
+  #   build: .
+  #   command: ["alembic", "upgrade", "head"]
+  #   environment:
+  #     MIGRATION_DATABASE_URL: postgresql+psycopg://${DB_OWNER_USER}:${DB_OWNER_PASSWORD}@db:5432/${POSTGRES_DB}
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #   networks:
+  #     - backend
+  #   restart: "no"
+  
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${DB_APP_USER}:${DB_APP_PASSWORD}@db:5432/${POSTGRES_DB}
+      ENVIRONMENT: ${ENVIRONMENT}
+      COOKIE_SECURE: ${COOKIE_SECURE}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS}
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - backend
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+
+
+networks:
+  backend:
+
+volumes:
+  db-data:
+  
+
+
+
+  
