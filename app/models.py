@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Identity,
@@ -20,6 +21,10 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 # NULL needs explicit handling: a CHECK that evaluates to NULL passes
 SELECTION_MATCHES_TYPE = """CASE
     WHEN bet_type = 'straight' THEN selection IS NOT NULL AND selection BETWEEN 0 AND 36
+    WHEN bet_type = 'split' THEN selection IS NOT NULL AND selection BETWEEN 1 AND 1332
+    WHEN bet_type = 'street' THEN selection IS NOT NULL AND selection BETWEEN 1 AND 12
+    WHEN bet_type = 'corner' THEN selection IS NOT NULL AND selection BETWEEN 1 AND 22
+    WHEN bet_type = 'six_line' THEN selection IS NOT NULL AND selection BETWEEN 1 AND 11
     WHEN bet_type IN ('dozen', 'column') THEN selection IS NOT NULL AND selection BETWEEN 1 AND 3
     WHEN bet_type IN ('red', 'black', 'even', 'odd', 'low', 'high') THEN selection IS NULL
     ELSE false
@@ -195,6 +200,9 @@ class Strategy(Base):
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(40))
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now()
