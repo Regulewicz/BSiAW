@@ -11,6 +11,8 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.env.test
+config/popular-passwords.txt
 .pytest_cache/
 .coverage
 htmlcov/

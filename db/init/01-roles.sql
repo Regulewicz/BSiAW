@@ -22,8 +22,9 @@ GRANT USAGE ON SCHEMA public TO :"app_user";
 REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"db_name" TO :"owner_user", :"app_user";
 
--- Tables and sequences created by migrations are automatically accessible to the app
+-- Application-table privileges are granted explicitly by migrations.
+-- Do not grant the app role access to alembic_version via default privileges.
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_user" IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_user";
+  REVOKE ALL ON TABLES FROM :"app_user";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_user" IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO :"app_user";

@@ -15,6 +15,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Tworzy podstawowy schemat kont, rund, zakładów, czatu i strategii."""
     op.create_table('login_failures',
     sa.Column('id', sa.BigInteger(), sa.Identity(always=True), nullable=False),
     sa.Column('username_key', sa.String(length=20), nullable=False),
@@ -126,6 +127,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Usuwa obiekty schematu początkowego w kolejności zgodnej z FK."""
     op.drop_table('strategy_bets')
     op.drop_table('strategies')
     op.drop_index(op.f('ix_sessions_user_id'), table_name='sessions')
