@@ -6,42 +6,54 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
       POSTGRES_DB: ${POSTGRES_DB}
       DB_OWNER_USER: ${DB_OWNER_USER}
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set it in .env}
       DB_APP_USER: ${DB_APP_USER}
-      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set it in .env}
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     networks:
       - backend
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Over TCP: during first start-up the server listens only on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
-  
-  #
-  # migrate:
-  #   build: .
-  #   command: ["alembic", "upgrade", "head"]
-  #   environment:
-  #     MIGRATION_DATABASE_URL: postgresql+psycopg://${DB_OWNER_USER}:${DB_OWNER_PASSWORD}@db:5432/${POSTGRES_DB}
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
-  #   networks:
-  #     - backend
-  #   restart: "no"
-  
+
+  # Applies migrations as the schema owner, then exits; app starts only if it succeeds
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${DB_OWNER_USER}:${DB_OWNER_PASSWORD}@db:5432/${POSTGRES_DB}
+    healthcheck:
+      disable: true
+    networks:
+      - backend
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
   app:
     build: .
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgresql+psycopg://${DB_APP_USER}:${DB_APP_PASSWORD}@db:5432/${POSTGRES_DB}
       ENVIRONMENT: ${ENVIRONMENT}
@@ -59,15 +71,8 @@ services:
     cap_drop:
       - ALL
 
-
-
 networks:
   backend:
 
 volumes:
   db-data:
-  
-
-
-
-  

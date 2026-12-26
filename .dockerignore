@@ -22,4 +22,4 @@ db
 
 # Ignore docker files
 Dockerfile
-docker-compose*.yml
+docker-compose*.y*ml

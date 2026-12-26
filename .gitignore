@@ -20,3 +20,6 @@ htmlcov/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Ignore local docs
+.pdf

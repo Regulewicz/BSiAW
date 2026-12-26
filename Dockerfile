@@ -33,6 +33,7 @@ WORKDIR /srv
 COPY --from=builder /opt/venv /opt/venv
 COPY app ./app
 COPY migrations ./migrations
+COPY alembic.ini .
 
 USER app
 
