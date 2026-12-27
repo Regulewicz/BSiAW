@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: no job here writes to the repository
+permissions:
+  contents: read
+
+# A new push cancels the outdated run of the same pull request
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Actions are pinned to commits and images to digests, because tags can be moved
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_PROFILES: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create .env with throwaway passwords
+        run: |
+          grep -v '_PASSWORD=' .env.example > .env
+          echo >> .env
+          for name in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD; do
+            echo "$name=$(openssl rand -hex 32)" >> .env
+          done
+      - name: Start PostgreSQL and the test container
+        run: docker compose up -d --build --wait db test-runner
+      - name: Create and migrate the test database
+        run: |
+          docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d ruletka \
+            -c 'CREATE DATABASE ruletka_test OWNER ruletka_owner;'
+          docker compose exec -T test-runner alembic upgrade head
+      - name: Run pytest
+        run: docker compose exec -T test-runner pytest -q
+
+  image:
+    name: Image scan (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # 0.77.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the production image
+        run: docker build --target runtime -t ruletka:ci .
+      - name: Check that the container does not run as root
+        run: |
+          user=$(docker run --rm ruletka:ci whoami)
+          echo "Container user: $user"
+          test "$user" = app
+      - name: Report high and critical vulnerabilities
+        run: |
+          docker save ruletka:ci -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY" image --input /work/image.tar \
+            --cache-dir /work/trivy --scanners vuln --severity HIGH,CRITICAL
+      - name: Fail on critical vulnerabilities
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY" image --input /work/image.tar \
+            --cache-dir /work/trivy --scanners vuln --severity CRITICAL --exit-code 1 --quiet
+
+  dependencies:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit -r requirements.txt -r requirements-test.txt
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, not only the last commit
+          persist-credentials: false
+      - name: Scan the whole history
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --verbose
