@@ -14,8 +14,8 @@ param deployApp bool = true
 @description('Database size; the smallest one is sometimes sold out in a region')
 param dbSku string = 'Standard_B1ms'
 
-@description('Repository whose main branch may deploy')
-param githubRepository string = 'Regulewicz/BSiAW'
+@description('Repository whose main branch may deploy, with the owner and repository IDs that GitHub puts in its OIDC token')
+param githubRepository string = 'Regulewicz@215545475/BSiAW@1429961433'
 
 @description('Own domain and its managed certificate; both stay empty until the domain is connected')
 param customDomain string = ''
