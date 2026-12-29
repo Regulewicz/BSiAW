@@ -586,3 +586,20 @@ funkcje są dostępne.
 | WebSocket zamyka się kodem `1008` | Sprawdź cookie sesyjne, `Origin`, `WS_ALLOWED_ORIGINS` i to, czy sesja nie wygasła. Nie dodawaj tokena do query stringu. |
 | Testy zgłaszają brak bazy | Utwórz `ruletka_test` osobno, uruchom usługę profilu `test` i zastosuj migracje ownerem, zgodnie z workflow powyżej. |
 | Granty nie pasują do zmienionego init SQL | Init SQL uruchamia się tylko dla pustego wolumenu; sprawdź aktualne role/uprawnienia i zastosuj kontrolowaną migrację/operację administracyjną. Nie kasuj wolumenu, by „naprawić” uprawnienia. |
+
+## CI i skany bezpieczeństwa
+
+Workflowy z `.github/workflows/` uruchamiają się na każdym pull requeście i po merge'u do `main`.
+
+| Check | Co sprawdza | Kiedy blokuje |
+| --- | --- | --- |
+| Tests | pytest na prawdziwym PostgreSQL z Compose, po migracjach | nieudany test |
+| Image scan (Trivy) | obraz produkcyjny i to, że kontener nie działa jako root | podatność CRITICAL albo root |
+| Dependency audit (pip-audit) | przypięte biblioteki Pythona | każda znana podatność |
+| Secret scan (gitleaks) | cała historia gita | znaleziony sekret |
+| CodeQL | kod Pythona, JavaScriptu i workflowów | błąd analizy; wyniki są w zakładce Security |
+
+Podatności HIGH w obrazie są tylko raportowane, bo większość dotyczy pakietów Debiana
+bez dostępnej poprawki. Hasła do bazy testowej są losowane przy każdym przebiegu.
+Akcje są przypięte do commitów, a obrazy skanerów do digestów; Dependabot co tydzień
+proponuje aktualizacje bibliotek, akcji i obrazu bazowego.
