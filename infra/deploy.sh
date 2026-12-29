@@ -7,6 +7,7 @@ set -euo pipefail
 image=${1:?usage: deploy.sh <image> [region]}
 location=${2:-polandcentral}
 group=spinmee-rg
+db_sku=${DB_SKU:-Standard_B1ms}
 domain=${CUSTOM_DOMAIN:-}
 certificate=${CERTIFICATE_NAME:-}
 
@@ -29,6 +30,7 @@ cat > "$params" <<JSON
   "contentVersion": "1.0.0.0",
   "parameters": {
     "image": { "value": "$image" },
+    "dbSku": { "value": "$db_sku" },
     "customDomain": { "value": "$domain" },
     "certificateName": { "value": "$certificate" },
     "dbAdminPassword": { "value": "Aa1$(openssl rand -hex 32)" },

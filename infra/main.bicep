@@ -11,6 +11,9 @@ param image string
 @description('False on the first run: the app cannot start before the database roles and tables exist')
 param deployApp bool = true
 
+@description('Database size; the smallest one is sometimes sold out in a region')
+param dbSku string = 'Standard_B1ms'
+
 @description('Repository whose main branch may deploy')
 param githubRepository string = 'Regulewicz/BSiAW'
 
@@ -123,7 +126,7 @@ resource dbZone 'Microsoft.Network/privateDnsZones@2020-06-01' = {
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: '${name}-db-${uniqueString(resourceGroup().id)}'
   location: location
-  sku: { name: 'Standard_B1ms', tier: 'Burstable' }
+  sku: { name: dbSku, tier: startsWith(dbSku, 'Standard_B') ? 'Burstable' : 'GeneralPurpose' }
   properties: {
     version: '17'
     administratorLogin: dbAdmin

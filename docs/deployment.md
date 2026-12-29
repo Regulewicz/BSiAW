@@ -45,6 +45,9 @@ flowchart LR
    ```
 
    Region musi być dozwolony w subskrypcji (Azure Policy, „Allowed locations”).
+   Jeśli Azure zgłosi `RegionalAllocationFailed`, w regionie brakuje maszyn tego
+   rozmiaru. Podaj większy, np. `DB_SKU=Standard_B2s ./infra/deploy.sh …`, i używaj
+   go przy każdym kolejnym uruchomieniu.
 3. W ustawieniach repozytorium dodaj sekrety `AZURE_CLIENT_ID` (z wyniku skryptu),
    `AZURE_TENANT_ID` i `AZURE_SUBSCRIPTION_ID` oraz zmienną `AZURE_DEPLOY=true`.
    Od tej chwili każdy merge do `main` wdraża się sam.
