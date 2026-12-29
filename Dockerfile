@@ -1,5 +1,5 @@
 # ---- Stage 1: install dependencies ----
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 
 # Keep the image small: no pip cache, no version check
 ENV PIP_NO_CACHE_DIR=1 \
@@ -16,7 +16,7 @@ RUN pip install -r requirements.txt
 
 
 # ---- Stage 2: runtime image ----
-FROM python:3.14-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # No .pyc files (read-only container), unbuffered logs, use the virtualenv
 ENV PYTHONDONTWRITEBYTECODE=1 \
