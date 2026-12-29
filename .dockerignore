@@ -17,7 +17,6 @@ venv
 # Ignore coverage and test reports
 docs
 db
-config
 *.md
 
 # Ignore docker files

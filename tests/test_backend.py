@@ -16,6 +16,7 @@ from app.game_config import bet_wins, encode_selection, gross_payout
 from app.game_config import BET_GROSS_MULTIPLIERS
 from app.connections import ConnectionHub
 from app.main import app, create_app
+from app.popular_passwords import is_popular_password, load_popular_passwords
 from app.models import (
     Bet,
     LoginFailure,
@@ -127,6 +128,16 @@ def test_registration_rejects_popular_password_and_stores_argon2id(client):
         )
     assert password_hash.startswith("$argon2id$")
     assert password_hasher.verify(PASSWORD, password_hash)
+
+
+def test_image_contains_popular_password_list():
+    """Sprawdza listę haseł dołączoną do obrazu, a nie plik testowy z conftest."""
+    path = "/run/config/popular-passwords.txt"
+    passwords = load_popular_passwords(Settings(popular_passwords_path=path))
+    assert len(passwords) == 10_000
+    assert is_popular_password("Password123", passwords)
+    assert not is_popular_password(PASSWORD, passwords)
+    assert all(len(password) >= 8 for password in passwords)
 
 
 def test_login_is_generic_and_throttles_sixth_failure(client):

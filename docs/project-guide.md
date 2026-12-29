@@ -86,19 +86,12 @@ Wymagane są Docker Engine i Docker Compose. Compose publikuje API wyłącznie n
    `.env` jest ignorowany przez Git. Nie umieszczaj sekretów w dokumentacji ani
    w commicie; jeśli `.env` już istnieje, nie nadpisuj go.
 
-2. Sprawdź, że plik bloklisty istnieje i nie jest pusty. Domyślna ścieżka
-   wewnątrz kontenera to `/run/config/popular-passwords.txt`, montowana z
-   `./config` jako tylko do odczytu:
-
-   ```sh
-   test -s config/popular-passwords.txt
-   ```
-
-   W bieżącym środowisku roboczym lokalny starter ma 50 wpisów. To próbka, nie
-   zweryfikowany ani częstotliwościowo uporządkowany korpus. Plik jest
-   ignorowany przez Git, więc świeży checkout musi otrzymać go osobno.
-   Przed produkcją zastąp go większą, sprawdzoną listą. Brak pliku lub pusty
-   plik powoduje niepowodzenie startu aplikacji.
+2. Lista popularnych haseł jest w repozytorium (`config/popular-passwords.txt`)
+   i w obrazie aplikacji, więc nie trzeba jej przygotowywać. Zawiera 10 000
+   najpopularniejszych haseł o długości co najmniej 8 znaków, bo krótsze i tak
+   odrzuca walidacja. Pochodzi z listy NCSC opublikowanej w
+   [SecLists](https://github.com/danielmiessler/SecLists) (licencja MIT). Brak
+   pliku lub pusty plik powoduje niepowodzenie startu aplikacji.
 
 3. Zbuduj obrazy i uruchom podstawowy stack:
 
@@ -568,8 +561,8 @@ Przed wdrożeniem produkcyjnym:
 1. Zabezpiecz sekrety `.env` i użyj odrębnych losowych haseł DB.
 2. Zapewnij HTTPS; pozostaw `COOKIE_SECURE=true` i ustaw rzeczywistą listę
    adresów zaufanego reverse proxy.
-3. Zastąp starter 50 haseł sprawdzoną, utrzymywaną listą popularnych haseł i
-   zamontuj ją pod ścieżką `POPULAR_PASSWORDS_PATH`.
+3. Lista popularnych haseł jest już w obrazie; własną można zamontować i wskazać
+   przez `POPULAR_PASSWORDS_PATH`.
 4. Wybierz architekturę same-origin przez reverse proxy dla frontendowego
    HTTP API. Aktualna aplikacja celowo nie włącza produkcyjnego CORS;
    `CORS_ALLOWED_ORIGINS` nie zmienia tego trybu. Obsługa frontendowego

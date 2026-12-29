@@ -34,6 +34,8 @@ COPY --from=builder /opt/venv /opt/venv
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini .
+# Public list of common passwords; the app refuses to start without it
+COPY config/popular-passwords.txt /run/config/popular-passwords.txt
 
 USER app
 
