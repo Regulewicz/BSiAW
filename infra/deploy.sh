@@ -10,6 +10,14 @@ group=spinmee-rg
 domain=${CUSTOM_DOMAIN:-}
 certificate=${CERTIFICATE_NAME:-}
 
+# Everything below is created in, and paid from, the subscription shown here
+az account show --query '{account: user.name, subscription: name, id: id}' --output table
+read -r -p "Deploy to this subscription? [y/N] " answer
+if [ "$answer" != y ]; then
+  echo "Cancelled, nothing was changed"
+  exit 1
+fi
+
 params=$(mktemp)
 trap 'rm -f "$params"' EXIT
 chmod 600 "$params"
