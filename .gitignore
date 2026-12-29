@@ -12,7 +12,6 @@ __pycache__/
 .venv/
 venv/
 .env.test
-config/popular-passwords.txt
 .pytest_cache/
 .coverage
 htmlcov/
