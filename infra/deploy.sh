@@ -7,9 +7,6 @@ set -euo pipefail
 image=${1:?usage: deploy.sh <image> [region]}
 location=${2:-polandcentral}
 group=spinmee-rg
-db_sku=${DB_SKU:-Standard_B1ms}
-domain=${CUSTOM_DOMAIN:-}
-certificate=${CERTIFICATE_NAME:-}
 
 # Everything below is created in, and paid from, the subscription shown here
 az account show --query '{account: user.name, subscription: name, id: id}' --output table
@@ -18,6 +15,16 @@ if [ "$answer" != y ]; then
   echo "Cancelled, nothing was changed"
   exit 1
 fi
+
+# A repeated run keeps the current database size, domain and certificate
+current() { az "$@" --only-show-errors --output tsv 2> /dev/null || true; }
+db_sku=${DB_SKU:-$(current postgres flexible-server list -g "$group" --query '[0].sku.name')}
+db_sku=${db_sku:-Standard_B1ms}
+binding='properties.configuration.ingress.customDomains[0]'
+domain=$(current containerapp show -g "$group" -n spinmee-app --query "$binding.name")
+certificate=$(current containerapp show -g "$group" -n spinmee-app --query "$binding.certificateId")
+certificate=${certificate##*/}
+echo "Database: $db_sku, domain: ${domain:-none}"
 
 params=$(mktemp)
 trap 'rm -f "$params"' EXIT
