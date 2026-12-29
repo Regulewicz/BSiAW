@@ -45,6 +45,9 @@ flowchart LR
    ```
 
    Region musi być dozwolony w subskrypcji (Azure Policy, „Allowed locations”).
+   Jeśli Azure zgłosi `RegionalAllocationFailed`, w regionie brakuje maszyn tego
+   rozmiaru. Podaj inny, np. `DB_SKU=Standard_D2ads_v5 ./infra/deploy.sh …`.
+   Kolejne uruchomienia zachowują wybrany rozmiar.
 3. W ustawieniach repozytorium dodaj sekrety `AZURE_CLIENT_ID` (z wyniku skryptu),
    `AZURE_TENANT_ID` i `AZURE_SUBSCRIPTION_ID` oraz zmienną `AZURE_DEPLOY=true`.
    Od tej chwili każdy merge do `main` wdraża się sam.
@@ -55,13 +58,12 @@ W DNS dodaj rekord CNAME `www` wskazujący na adres aplikacji oraz TXT `asuid.ww
 kodem weryfikacyjnym. Potem:
 
 ```sh
-az containerapp hostname add -g spinmee-rg -n spinmee-app --hostname www.example.tech
-az containerapp hostname bind -g spinmee-rg -n spinmee-app --hostname www.example.tech \
+az containerapp hostname add -g spinmee-rg -n spinmee-app --hostname www.spinmee.live
+az containerapp hostname bind -g spinmee-rg -n spinmee-app --hostname www.spinmee.live \
   --environment spinmee-env --validation-method CNAME
 ```
 
-Przy kolejnym uruchomieniu `deploy.sh` podaj `CUSTOM_DOMAIN` i `CERTIFICATE_NAME`,
-inaczej skrypt odłączy domenę.
+Kolejne uruchomienia `deploy.sh` zachowują podłączoną domenę i certyfikat.
 
 ## Usunięcie środowiska
 
