@@ -23,6 +23,7 @@ from app.security import csrf_middleware
 from app.strategies import router as strategies_router
 from app.po_mvp import router as profiles_router
 from app.api_models import HealthResponse
+from app.web import mount_frontend
 
 
 configure_security_logging()
@@ -138,6 +139,7 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         """Udostępnia prosty endpoint kontroli dostępności procesu."""
         return {"status": "ok"}
 
+    mount_frontend(instance)
     return instance
 
 

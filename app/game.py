@@ -408,6 +408,7 @@ def _settlement_notifications(
             system_event = {
                 "id": message.id,
                 "user_id": None,
+                "username": None,
                 "round_id": message.round_id,
                 "body": message.body,
                 "deleted": False,

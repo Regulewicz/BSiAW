@@ -116,6 +116,7 @@ class RoundResponse(BaseModel):
 class MessageResponse(BaseModel):
     id: int
     user_id: int | None
+    username: str | None
     round_id: int | None
     body: str
     deleted: bool

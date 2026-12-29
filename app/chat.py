@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from starlette.websockets import WebSocketDisconnect
 
 from app.api_models import MessageHistoryResponse, MessageResponse
@@ -37,6 +37,7 @@ def serialize_message(message: Message) -> dict[str, object]:
     return {
         "id": message.id,
         "user_id": message.user_id,
+        "username": message.user.username if message.user else None,
         "round_id": message.round_id,
         "body": body,
         "deleted": deleted,
@@ -88,6 +89,7 @@ def _recent_messages() -> list[dict[str, object]]:
     with get_sessionmaker()() as db:
         records = db.scalars(
             select(Message)
+            .options(joinedload(Message.user))
             .order_by(Message.id.desc())
             .limit(CHAT_HISTORY_LIMIT)
         ).all()
@@ -103,7 +105,7 @@ def get_messages(
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     """Zwraca stronę historii; kursor wskazuje najstarszą pozycję strony."""
-    query = select(Message)
+    query = select(Message).options(joinedload(Message.user))
     if before_id is not None:
         query = query.where(Message.id < before_id)
     messages = db.scalars(

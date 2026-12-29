@@ -9,7 +9,8 @@ zachowania pozostają implementacja w `app/` i migracje w `migrations/`.
 
 Repozytorium zawiera backend FastAPI dla wspólnej europejskiej ruletki.
 Udostępnia konta i sesje, saldo oraz zakłady, cykl rund, czat, strategie,
-profile i rankingi. Frontend nie jest częścią repozytorium; `/docs` udostępnia
+profile i rankingi. Frontend (`app/static/`) jest serwowany przez tę samą aplikację
+pod `/`, więc działa same-origin i nie potrzebuje CORS; `/docs` udostępnia
 Swagger UI do ręcznego sprawdzania HTTP w środowisku deweloperskim.
 
 ```mermaid
@@ -55,6 +56,7 @@ wewnątrz procesu aplikacji, nie jako osobny kontener.
 | `app/websocket_security.py` | Origin, cookie sesyjne, ponowna walidacja sesji i CSRF WebSocket. |
 | `app/strategies.py` | Własne i publiczne strategie, kopie oraz atomowe zagranie strategią. |
 | `app/po_mvp.py`, `app/profile_data.py` | Profile, statystyki i rankingi. |
+| `app/web.py`, `app/static/` | Frontend bez kroku budowania: HTML, CSS i moduły JavaScript. |
 | `app/models.py`, `app/db.py` | Modele SQLAlchemy i zarządzanie pulą/sesją bazy. |
 | `app/popular_passwords.py` | Wczytanie wymaganej listy popularnych haseł podczas startu. |
 | `app/logging_config.py` | Strukturalne logi zdarzeń bezpieczeństwa na stdout. |
@@ -254,7 +256,7 @@ Kluczowe odpowiedzi:
 
 - Runda: `{id, status, winning_number, created_at, betting_ends_at, settled_at, result_visible_until}`.
 - Zakład: `{id, round_id, bet_type, selection, amount, payout, created_at}`; `selection` jest zwracane w formie wygodnej dla API (liczba/lista/null).
-- Wiadomość: `{id, user_id, round_id, body, deleted, created_at, edited_at, deleted_at}`.
+- Wiadomość: `{id, user_id, username, round_id, body, deleted, created_at, edited_at, deleted_at}`.
 - Strategia: `{id, name, is_public, bets, created_at, updated_at}`; bet zawiera `{bet_type, selection, amount, position}`, publiczny widok dodaje `author_username`.
 - Własny profil: `{id, username, email, balance, bonus, csrf_token, stats}`; statystyki to `{bets_placed, largest_win, net_balance}`.
 - Publiczny profil: `{username, stats}`; nie zawiera e-maila ani salda.
@@ -570,7 +572,7 @@ Przed wdrożeniem produkcyjnym:
 5. Zdecyduj o polityce kopii zapasowych PostgreSQL i monitoringu logów;
    aplikacja nie konfiguruje tych usług zewnętrznych.
 
-To repozytorium zawiera backend, nie frontend. Kontrakt nie obejmuje
+Kontrakt nie obejmuje
 odzyskiwania hasła przez e-mail ani wysyłki poczty; nie zakładaj, że te
 funkcje są dostępne.
 
