@@ -409,7 +409,9 @@ w `/tmp`, kontener read-only i użytkownika nie-root.
   zdarzenia, czas, poziom, IP klienta, ID użytkownika, metodę, ścieżkę, kod
   odpowiedzi i typ wyjątku. Hasła, tokeny, cookie i treści wiadomości nie są
   częścią schematu loggera. Rejestrowane są m.in. rejestracje, sukcesy/błędy/
-  limity logowania, zmiany hasła/e-maila oraz odmowy HTTP 401/403.
+  limity logowania, zmiany hasła/e-maila oraz odmowy HTTP 401/403. Logi
+  logowania i odmów zawsze zawierają `user_id`; ma on wartość `null`, gdy
+  użytkownika nie da się ustalić.
 - `X-Forwarded-For` jest używany tylko wtedy, gdy adres peer znajduje się w
   `FORWARDED_ALLOW_IPS`. Można podać adresy/CIDR; wartość `*` ufa każdemu
   peerowi, więc nie ustawiaj jej przy bezpośrednio osiągalnej aplikacji.

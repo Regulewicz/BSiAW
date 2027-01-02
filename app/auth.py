@@ -211,10 +211,17 @@ async def login(
         )
     )
     if max(account_failures or 0, ip_failures or 0) >= settings.login_failure_limit:
+        user_id = db.scalar(
+            select(User.id).where(func.lower(User.username) == username_key)
+        )
         db.commit()
         logger.warning(
             "login_throttled",
-            extra={"security_event": "login_throttled", "client_ip": client_ip},
+            extra={
+                "security_event": "login_throttled",
+                "user_id": user_id,
+                "client_ip": client_ip,
+            },
         )
         raise HTTPException(status_code=429, detail="Too many login attempts")
 
@@ -234,7 +241,11 @@ async def login(
         db.commit()
         logger.warning(
             "login_failed",
-            extra={"security_event": "login_failure", "client_ip": client_ip},
+            extra={
+                "security_event": "login_failure",
+                "user_id": user.id if user else None,
+                "client_ip": client_ip,
+            },
         )
         raise HTTPException(status_code=401, detail="Invalid username or password")
     result = _session_response(response, db, user)
