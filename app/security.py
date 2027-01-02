@@ -258,6 +258,14 @@ async def csrf_middleware(
             {"detail": "Internal server error"}, status_code=500
         )
     if response.status_code in {401, 403}:
+        auth_context = getattr(request.state, "auth_context", None)
+        if auth_context is None:
+            session_token = request.cookies.get(SESSION_COOKIE)
+            if session_token:
+                with get_sessionmaker()() as db:
+                    auth_context = authenticate_token(
+                        db, session_token, update_last_seen=False
+                    )
         security_logger().warning(
             "request_denied",
             extra={
@@ -266,6 +274,7 @@ async def csrf_middleware(
                     if response.status_code == 401
                     else "http_forbidden"
                 ),
+                "user_id": auth_context.user.id if auth_context else None,
                 "client_ip": get_client_ip(request),
                 "method": request.method,
                 "path": request.url.path,

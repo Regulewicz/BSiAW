@@ -22,7 +22,7 @@ class SecurityJSONFormatter(logging.Formatter):
             "error_type",
         ):
             value = getattr(record, field, None)
-            if value is not None:
+            if value is not None or (field == "user_id" and hasattr(record, field)):
                 event[field] = value
         return json.dumps(event, separators=(",", ":"), sort_keys=True)
 

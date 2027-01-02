@@ -1,5 +1,8 @@
 import hashlib
 import asyncio
+import io
+import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -15,6 +18,7 @@ from app.game import ensure_round
 from app.game_config import bet_wins, encode_selection, gross_payout
 from app.game_config import BET_GROSS_MULTIPLIERS
 from app.connections import ConnectionHub
+from app.logging_config import SecurityJSONFormatter
 from app.main import app, create_app
 from app.popular_passwords import is_popular_password, load_popular_passwords
 from app.models import (
@@ -34,6 +38,21 @@ from starlette.requests import Request
 
 PASSWORD = "B3tter-Secure-Choice!"
 ALLOWED_ORIGIN = "http://localhost:8000"
+
+
+@pytest.fixture
+def security_log_output():
+    """Captures serialized security events independently of pytest stdout capture."""
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(SecurityJSONFormatter())
+    logger = logging.getLogger("security")
+    logger.addHandler(handler)
+    try:
+        yield stream
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
 
 
 def csrf(client: TestClient) -> str:
@@ -174,6 +193,81 @@ def test_login_failures_are_generic_for_unknown_accounts(client):
     assert response.json()["detail"] == "Invalid username or password"
 
 
+def test_login_security_logs_include_user_id_or_null(client, security_log_output):
+    """Loguje ID rozpoznanego konta, a przy nieznanym koncie jawne null."""
+    created = register(client, "loginloguser")
+    security_log_output.seek(0)
+    security_log_output.truncate(0)
+
+    for _ in range(5):
+        response = login(client, "loginloguser", "wrong-password")
+        assert response.status_code == 401
+    throttled = login(client, "loginloguser")
+    assert throttled.status_code == 429
+    with TestClient(app, client=("192.0.2.11", 1234)) as unknown_client:
+        unknown = login(unknown_client, "missingloguser", "wrong-password")
+    assert unknown.status_code == 401
+
+    output = security_log_output.getvalue()
+    events = [json.loads(line) for line in output.splitlines()]
+    failures = [event for event in events if event["event"] == "login_failure"]
+    throttles = [event for event in events if event["event"] == "login_throttled"]
+    assert len(failures) == 6
+    assert [event["user_id"] for event in failures[:5]] == [
+        created["user"]["id"]
+    ] * 5
+    assert failures[5]["user_id"] is None
+    assert throttles[0]["user_id"] == created["user"]["id"]
+    assert "wrong-password" not in output
+    assert "loginloguser" not in output
+    assert "missingloguser" not in output
+
+
+def test_http_denial_logs_include_user_id_or_null(client, security_log_output):
+    """Dołącza ID do autoryzowanych odmów, null do anonimowych."""
+    created = register(client, "deniedloguser")
+    round_id = add_round()
+    with get_sessionmaker()() as db:
+        message = Message(
+            user_id=None,
+            round_id=round_id,
+            body="system message",
+        )
+        db.add(message)
+        db.commit()
+        message_id = message.id
+    security_log_output.seek(0)
+    security_log_output.truncate(0)
+
+    missing_csrf = client.post("/api/auth/logout")
+    assert missing_csrf.status_code == 403
+    denied = client.patch(
+        f"/api/chat/messages/{message_id}",
+        headers={"X-CSRF-Token": created["csrf_token"]},
+        json={"body": "changed"},
+    )
+    assert denied.status_code == 403
+    with TestClient(app) as anonymous:
+        unauthorized = anonymous.get("/api/me")
+    assert unauthorized.status_code == 401
+
+    events = [
+        json.loads(line)
+        for line in security_log_output.getvalue().splitlines()
+    ]
+    forbidden_events = [
+        event for event in events if event["event"] == "http_forbidden"
+    ]
+    unauthorized_event = next(
+        event for event in events if event["event"] == "http_unauthorized"
+    )
+    assert [event["user_id"] for event in forbidden_events] == [
+        created["user"]["id"],
+        created["user"]["id"],
+    ]
+    assert unauthorized_event["user_id"] is None
+
+
 def test_login_rate_limits_account_and_ip_independently(client):
     """Weryfikuje niezależne limity prób dla konta oraz adresu IP."""
     register(client, "ipaccount")
@@ -207,7 +301,9 @@ def test_login_rate_limits_account_and_ip_independently(client):
         assert response.status_code == 429
 
 
-def test_secure_session_cookie_hashes_token_and_redacts_secrets(client, capsys):
+def test_secure_session_cookie_hashes_token_and_redacts_secrets(
+    client, security_log_output
+):
     """Sprawdza atrybuty cookie, skrót tokena w bazie i brak sekretów w logach."""
     settings = get_settings()
     previous_secure = settings.cookie_secure
@@ -242,7 +338,7 @@ def test_secure_session_cookie_hashes_token_and_redacts_secrets(client, capsys):
                 )
             assert token_hash == hashlib.sha256(raw_token.encode()).digest()
             assert token_hash != raw_token.encode()
-        output = capsys.readouterr().out
+        output = security_log_output.getvalue()
         assert PASSWORD not in output
         assert raw_token not in output
     finally:
@@ -575,7 +671,7 @@ def test_rankings_and_profiles_expose_only_approved_data(client):
 
 
 def test_email_change_checks_password_before_duplicate_and_revokes_other_sessions(
-    client, capsys
+    client, security_log_output
 ):
     """Sprawdza kolejność weryfikacji, unikalność e-maila i odwołanie sesji."""
     session = register(client, "emailuser")
@@ -622,7 +718,7 @@ def test_email_change_checks_password_before_duplicate_and_revokes_other_session
             assert changed.json()["email"] == "changed@example.com"
         assert client.get("/api/me").json()["email"] == "changed@example.com"
         assert second_client.get("/api/me").status_code == 401
-    output = capsys.readouterr().out
+    output = security_log_output.getvalue()
     assert PASSWORD not in output
     assert "Changed@example.com" not in output
 
